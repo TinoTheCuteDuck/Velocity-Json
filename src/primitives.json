@@ -1,0 +1,31 @@
+{
+  "application": {
+    "name": "MyApp",
+    "version": 1.2,
+    "debug": true
+  },
+  "users": [
+    {
+      "id": 1,
+      "name": "Alice",
+      "roles": [
+        "admin",
+        "user"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Bob",
+      "roles": [
+        "user"
+      ]
+    }
+  ],
+  "settings": {
+    "window": {
+      "width": 1920,
+      "height": 1080,
+      "fullscreen": false
+    }
+  }
+}
