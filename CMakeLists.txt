@@ -34,10 +34,10 @@ option(
 		OFF
 )
 
-
 # ----------------------------
 # Sources
 # ----------------------------
+
 
 file(GLOB_RECURSE PROJECT_SOURCES
 		CONFIGURE_DEPENDS
@@ -45,11 +45,67 @@ file(GLOB_RECURSE PROJECT_SOURCES
 )
 
 
+add_library(
+		JSONParserLib
+		${PROJECT_SOURCES}
+)
+
 add_executable(
 		JSONParser
-		${PROJECT_SOURCES}
-		src/JsonTypes.hpp
-		src/JsonTypes.hpp
+		tests/main/main.cpp
+)
+
+target_link_libraries(
+		JSONParser
+		PRIVATE
+		JSONParserLib
+)
+
+include(FetchContent)
+FetchContent_Declare(
+		googletest
+		URL https://github.com/google/googletest/archive/03597a01ee50ed33e9dfd640b249b4be3799d395.zip
+)
+
+FetchContent_MakeAvailable(googletest)
+
+add_executable(
+		JSONParserTests
+		tests/unit/MainTests.cpp
+)
+
+target_link_libraries(
+		JSONParserTests
+		PRIVATE
+		JSONParserLib
+		GTest::gtest_main
+)
+
+include(CTest)
+enable_testing()
+
+include(GoogleTest)
+gtest_discover_tests(JSONParserTests)
+
+set(BENCHMARK_ENABLE_WERROR OFF CACHE BOOL "" FORCE)
+
+FetchContent_Declare(
+		googlebenchmark
+		URL https://github.com/google/benchmark/archive/refs/tags/v1.9.5.zip
+)
+
+FetchContent_MakeAvailable(googlebenchmark)
+
+add_executable(
+		JSONParserBenchmarks
+		tests/benchmarks/MainBenchmarks.cpp
+)
+
+target_link_libraries(
+		JSONParserBenchmarks
+		PRIVATE
+		JSONParserLib
+		benchmark::benchmark
 )
 
 # ----------------------------
@@ -57,7 +113,7 @@ add_executable(
 # ----------------------------
 
 target_compile_definitions(
-		JSONParser
+		JSONParserLib
 		PRIVATE
 		_CRT_SECURE_NO_WARNINGS
 )
@@ -66,7 +122,7 @@ target_compile_definitions(
 if(PRODUCTION_BUILD)
 
 	target_compile_definitions(
-			JSONParser
+			JSONParserLib
 			PRIVATE
 			PRODUCTION_BUILD=1
 			DEVELOPMENT_BUILD=0
@@ -75,7 +131,7 @@ if(PRODUCTION_BUILD)
 else()
 
 	target_compile_definitions(
-			JSONParser
+			JSONParserLib
 			PRIVATE
 			PRODUCTION_BUILD=0
 			DEVELOPMENT_BUILD=1
@@ -92,7 +148,7 @@ endif()
 if(MSVC)
 
 	target_compile_options(
-			JSONParser
+			JSONParserLib
 			PRIVATE
 			/W4
 	)
@@ -100,7 +156,7 @@ if(MSVC)
 else()
 
 	target_compile_options(
-			JSONParser
+			JSONParserLib
 			PRIVATE
 			-Wall
 			-Wextra
@@ -125,7 +181,7 @@ if(PRODUCTION_BUILD)
 
 	if(ipo_supported)
 		set_target_properties(
-				JSONParser
+				JSONParserLib
 				PROPERTIES
 				INTERPROCEDURAL_OPTIMIZATION TRUE
 		)
