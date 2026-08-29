@@ -42,7 +42,7 @@
 
 #pragma once
 
-#include "JsonTypes.hpp"
+#include "../JsonTypes.hpp"
 
 #include "filesystem"
 

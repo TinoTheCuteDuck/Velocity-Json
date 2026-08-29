@@ -1,4 +1,4 @@
-#include "../../src/JsonParser.hpp"
+#include "../../src/json/JsonParser.hpp"
 
 #include <iostream>
 

@@ -40,7 +40,7 @@
     SOFTWARE.
 */
 
-#include "JsonParser.hpp"
+#include "../JsonParser.hpp"
 
 #include <filesystem>
 #include <fstream>
