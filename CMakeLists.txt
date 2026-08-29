@@ -50,12 +50,10 @@ option(
 # Sources
 # ----------------------------
 
-
 file(GLOB_RECURSE PROJECT_SOURCES
 		CONFIGURE_DEPENDS
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
 )
-
 
 add_library(
 		JSONParserLib
@@ -66,18 +64,25 @@ add_library(
 		json ALIAS JSONParserLib
 )
 
+target_include_directories(
+		JSONParserLib
+		PUBLIC
+		"${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+
 # ----------------------------
 # Tests
 # ----------------------------
 
 if(JSONPARSER_BUILD_TESTS)
+
 	add_executable(
-			JSONParser
+			JSONParserManualTests
 			tests/main/main.cpp
 	)
 
 	target_link_libraries(
-			JSONParser
+			JSONParserManualTests
 			PRIVATE
 			JSONParserLib
 	)
@@ -112,24 +117,28 @@ endif()
 # ----------------------------
 # Benchmarks
 # ----------------------------
-FetchContent_Declare(
-		googlebenchmark
-		URL https://github.com/google/benchmark/archive/refs/tags/v1.9.5.zip
-)
 
-FetchContent_MakeAvailable(googlebenchmark)
+if(JSONPARSER_BUILD_BENCHMARKS)
+	include(FetchContent)
+	FetchContent_Declare(
+			googlebenchmark
+			URL https://github.com/google/benchmark/archive/refs/tags/v1.9.5.zip
+	)
 
-add_executable(
-		JSONParserBenchmarks
-		tests/benchmarks/MainBenchmarks.cpp
-)
+	FetchContent_MakeAvailable(googlebenchmark)
 
-target_link_libraries(
-		JSONParserBenchmarks
-		PRIVATE
-		JSONParserLib
-		benchmark::benchmark
-)
+	add_executable(
+			JSONParserBenchmarks
+			tests/benchmarks/MainBenchmarks.cpp
+	)
+
+	target_link_libraries(
+			JSONParserBenchmarks
+			PRIVATE
+			JSONParserLib
+			benchmark::benchmark
+	)
+endif()
 
 # ----------------------------
 # Defines
@@ -209,21 +218,5 @@ if(PRODUCTION_BUILD)
 				INTERPROCEDURAL_OPTIMIZATION TRUE
 		)
 	endif()
-
-endif()
-
-
-
-# ----------------------------
-# Windows executable
-# ----------------------------
-
-if(WIN32)
-
-	set_target_properties(
-			JSONParser
-			PROPERTIES
-			WIN32_EXECUTABLE TRUE
-	)
 
 endif()
