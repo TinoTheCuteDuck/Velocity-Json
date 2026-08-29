@@ -97,7 +97,7 @@ if(JSONPARSER_BUILD_TESTS)
 
 	add_executable(
 			JSONParserTests
-			tests/unit/MainTests.cpp
+			tests/unit/mainTests.cpp
 	)
 
 	target_link_libraries(
@@ -129,7 +129,7 @@ if(JSONPARSER_BUILD_BENCHMARKS)
 
 	add_executable(
 			JSONParserBenchmarks
-			tests/benchmarks/MainBenchmarks.cpp
+			tests/benchmarks/mainBenchmarks.cpp
 	)
 
 	target_link_libraries(
