@@ -46,7 +46,7 @@ file(GLOB_RECURSE PROJECT_SOURCES
 
 
 add_library(
-		JSONParserLib
+		json ALIAS JSONParserLib
 		${PROJECT_SOURCES}
 )
 
