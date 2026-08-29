@@ -34,6 +34,18 @@ option(
 		OFF
 )
 
+option(
+		JSONPARSER_BUILD_TESTS
+		"Build JSONParserTests"
+		OFF
+)
+
+option(
+		JSONPARSER_BUILD_BENCHMARKS
+		"Build JSONParserBenchmarks"
+		OFF
+)
+
 # ----------------------------
 # Sources
 # ----------------------------
@@ -54,45 +66,52 @@ add_library(
 		json ALIAS JSONParserLib
 )
 
-add_executable(
-		JSONParser
-		tests/main/main.cpp
-)
+# ----------------------------
+# Tests
+# ----------------------------
 
-target_link_libraries(
-		JSONParser
-		PRIVATE
-		JSONParserLib
-)
+if(JSONPARSER_BUILD_TESTS)
+	add_executable(
+			JSONParser
+			tests/main/main.cpp
+	)
 
-include(FetchContent)
-FetchContent_Declare(
-		googletest
-		URL https://github.com/google/googletest/archive/03597a01ee50ed33e9dfd640b249b4be3799d395.zip
-)
+	target_link_libraries(
+			JSONParser
+			PRIVATE
+			JSONParserLib
+	)
 
-FetchContent_MakeAvailable(googletest)
+	include(FetchContent)
+	FetchContent_Declare(
+			googletest
+			URL https://github.com/google/googletest/archive/03597a01ee50ed33e9dfd640b249b4be3799d395.zip
+	)
 
-add_executable(
-		JSONParserTests
-		tests/unit/MainTests.cpp
-)
+	FetchContent_MakeAvailable(googletest)
 
-target_link_libraries(
-		JSONParserTests
-		PRIVATE
-		JSONParserLib
-		GTest::gtest_main
-)
+	add_executable(
+			JSONParserTests
+			tests/unit/MainTests.cpp
+	)
 
-include(CTest)
-enable_testing()
+	target_link_libraries(
+			JSONParserTests
+			PRIVATE
+			JSONParserLib
+			GTest::gtest_main
+	)
 
-include(GoogleTest)
-gtest_discover_tests(JSONParserTests)
+	include(CTest)
+	enable_testing()
 
-set(BENCHMARK_ENABLE_WERROR OFF CACHE BOOL "" FORCE)
+	include(GoogleTest)
+	gtest_discover_tests(JSONParserTests)
+endif()
 
+# ----------------------------
+# Benchmarks
+# ----------------------------
 FetchContent_Declare(
 		googlebenchmark
 		URL https://github.com/google/benchmark/archive/refs/tags/v1.9.5.zip
