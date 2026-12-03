@@ -16,29 +16,8 @@
 // The JSON parser used for Velocity Engine
 // ================================================================
 
-/*
-    MIT License
-
-    Copyright (c) 2026 TinoTheCuteDuck
-
-    Permission is hereby granted, free of charge, to any person obtaining a copy
-    of this software and associated documentation files (the "Software"), to deal
-    in the Software without restriction, including without limitation the rights
-    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-    copies of the Software, and to permit persons to whom the Software is
-    furnished to do so, subject to the following conditions:
-
-    The above copyright notice and this permission notice shall be included in all
-    copies or substantial portions of the Software.
-
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-    SOFTWARE.
-*/
+// Copyright (c) 2026 TinoTheCuteDuck
+// SPDX-License-Identifier: MIT
 
 #include "jsonParser.hpp"
 
@@ -47,53 +26,35 @@
 #include <functional>
 #include <string>
 
-JsonValue JsonParser::load(const std::filesystem::path &filePath) {
-    std::vector<std::string> errors;
-    const std::string text = readFile(filePath, errors);
+using namespace Velocity::Json;
 
-    JsonLexer lexer(text, errors);
-    const std::vector<JsonToken> tokens = lexer.lex();
-
-    JsonValue value = parse(tokens, errors);
-
-    if (!errors.empty()) {
-        std::string errorMessage;
-
-        for (const std::string &error : errors) {
-            errorMessage.append(error);
-            errorMessage.push_back('\n');
-        }
-        value = JsonValue(JsonError{.error = errorMessage});
+JsonValue JsonParser::load(const std::filesystem::path& filePath) {
+    const std::string text = readFile(filePath);
+    if (text.empty()) {
+        return JsonValue(std::unordered_map<std::string, JsonValue>{});
     }
 
-    return value;
-};
-
-JsonValue JsonParser::load(const std::string &json) {
-    std::vector<std::string> errors;
-
-    JsonLexer lexer(json, errors);
+    JsonLexer lexer(text);
     const std::vector<JsonToken> tokens = lexer.lex();
 
-    JsonValue value = parse(tokens, errors);
-
-    if (!errors.empty()) {
-        std::string errorMessage;
-
-        for (const std::string &error : errors) {
-            errorMessage.append(error);
-            errorMessage.push_back('\n');
-        }
-        value = JsonValue(JsonError{.error = errorMessage});
-    }
+    JsonValue value = parse(tokens);
 
     return value;
 }
 
-std::string JsonParser::readFile(const std::filesystem::path &filePath, std::vector<std::string> &errors) {
+JsonValue JsonParser::load(const std::string& json) {
+    JsonLexer lexer(json);
+    const std::vector<JsonToken> tokens = lexer.lex();
+
+    JsonValue value = parse(tokens);
+
+    return value;
+}
+
+std::string JsonParser::readFile(const std::filesystem::path& filePath) {
     std::ifstream file(filePath, std::ios::binary | std::ios::ate);
     if (!file.is_open()) {
-        errors.push_back("Json file " + filePath.string() + " not found");
+        VELOCITY_JSON_ERROR("Json file " + filePath.string() + " not found");
         return "";
     }
 
@@ -103,14 +64,12 @@ std::string JsonParser::readFile(const std::filesystem::path &filePath, std::vec
     output.resize(size);
 
     if (!file.read(&output[0], size)) {
-        errors.push_back("Failed reading json file " + filePath.string());
+        VELOCITY_JSON_ERROR("Failed reading json file " + filePath.string());
         return "";
     }
 
     return output;
 }
-
-JsonLexer::JsonLexer(const std::string &text, std::vector<std::string> &errors) : text(text), errors(errors) {}
 
 std::vector<JsonToken> JsonLexer::lex() {
     for (size_t i = 0; i < text.length(); i++) {
@@ -145,7 +104,7 @@ std::vector<JsonToken> JsonLexer::lex() {
             size_t j = i + 1;
 
             while (j < text.size()) {
-                if (char next = text[j]; !((next >= '0' && next <= '9') || next == '-' || next == '.' || next == '+' || next == 'e' || next == 'E'))
+                if (const char next = text[j]; !((next >= '0' && next <= '9') || next == '-' || next == '.' || next == '+' || next == 'e' || next == 'E'))
                     break;
 
                 j++;
@@ -160,7 +119,7 @@ std::vector<JsonToken> JsonLexer::lex() {
             i = j - 1;
         } else if (c == 't') {
             if (i + 4 > text.size()) {
-                errors.push_back("Unexpected end of file at line " + std::to_string(line) + " column " + std::to_string(column));
+                VELOCITY_JSON_ERROR("Unexpected end of file at line " + std::to_string(line) + " column " + std::to_string(column));
                 return tokens;
             }
 
@@ -169,12 +128,12 @@ std::vector<JsonToken> JsonLexer::lex() {
                 token.value = string;
                 i += 3;
             } else {
-                errors.push_back("Expected true at line " + std::to_string(line) + " column " + std::to_string(column));
+                VELOCITY_JSON_ERROR("Expected true at line " + std::to_string(line) + " column " + std::to_string(column));
                 return tokens;
             }
         } else if (c == 'f') {
             if (i + 5 > text.size()) {
-                errors.push_back("Unexpected end of file at line " + std::to_string(line) + " column " + std::to_string(column));
+                VELOCITY_JSON_ERROR("Unexpected end of file at line " + std::to_string(line) + " column " + std::to_string(column));
                 return tokens;
             }
 
@@ -183,12 +142,12 @@ std::vector<JsonToken> JsonLexer::lex() {
                 token.value = string;
                 i += 4;
             } else {
-                errors.push_back("Expected false at line " + std::to_string(line) + " column " + std::to_string(column));
+                VELOCITY_JSON_ERROR("Expected false at line " + std::to_string(line) + " column " + std::to_string(column));
                 return tokens;
             }
         } else if (c == 'n') {
             if (i + 4 > text.size()) {
-                errors.push_back("Unexpected end of file at line " + std::to_string(line) + " column " + std::to_string(column));
+                VELOCITY_JSON_ERROR("Unexpected end of file at line " + std::to_string(line) + " column " + std::to_string(column));
                 return tokens;
             }
 
@@ -197,11 +156,11 @@ std::vector<JsonToken> JsonLexer::lex() {
                 token.value = string;
                 i += 3;
             } else {
-                errors.push_back("Expected null at line " + std::to_string(line) + " column " + std::to_string(column));
+                VELOCITY_JSON_ERROR("Expected null at line " + std::to_string(line) + " column " + std::to_string(column));
                 return tokens;
             }
         } else {
-            errors.push_back("Expected valid token at line " + std::to_string(line) + " column " + std::to_string(column) + " got: " + c);
+            VELOCITY_JSON_ERROR("Expected valid token at line " + std::to_string(line) + " column " + std::to_string(column) + " got: " + c);
             return tokens;
         }
 
@@ -211,19 +170,19 @@ std::vector<JsonToken> JsonLexer::lex() {
     return tokens;
 }
 
-bool JsonLexer::lexString(size_t &startIndex) {
+bool JsonLexer::lexString(size_t& startIndex) {
     bool found = false;
     size_t backslashCount = 0;
     for (size_t j = startIndex + 1; j < text.size(); j++) {
         if (text[j] == '\\') {
             backslashCount++;
         } else if (text[j] == '\n' || text[j] == '\r') {
-            errors.push_back("Unterminated String at line " + std::to_string(line) + " column " + std::to_string(column + (j - startIndex)));
+            VELOCITY_JSON_ERROR("Unterminated String at line " + std::to_string(line) + " column " + std::to_string(column + (j - startIndex)));
             return false;
         } else if (static_cast<unsigned char>(text[j]) < 0x20) {
-            errors.push_back("Unexpected control character at line " + std::to_string(line) + " column " + std::to_string(column + (j - startIndex)));
+            VELOCITY_JSON_ERROR("Unexpected control character at line " + std::to_string(line) + " column " + std::to_string(column + (j - startIndex)));
             return false;
-        }else if (text[j] == '"' && backslashCount % 2 == 0) {
+        } else if (text[j] == '"' && backslashCount % 2 == 0) {
             std::string string = text.substr(startIndex + 1, j - startIndex - 1);
 
             if (!processEscapeSequences(string))
@@ -239,14 +198,14 @@ bool JsonLexer::lexString(size_t &startIndex) {
         }
     }
     if (!found) {
-        errors.push_back("Unterminated string at line " + std::to_string(line) + " column " + std::to_string(column));
+        VELOCITY_JSON_ERROR("Unterminated string at line " + std::to_string(line) + " column " + std::to_string(column));
         return false;
     }
 
     return true;
 }
 
-bool JsonLexer::processEscapeSequences(std::string &string) const {
+bool JsonLexer::processEscapeSequences(std::string& string) const {
     bool processedEscapeSequences = false;
 
     while (!processedEscapeSequences) {
@@ -264,7 +223,7 @@ bool JsonLexer::processEscapeSequences(std::string &string) const {
             }
 
             if (k >= string.size()) {
-                errors.push_back("Expected valid escape character after \\ at line " + std::to_string(line) + " column " + std::to_string(column));
+                VELOCITY_JSON_ERROR("Expected valid escape character after \\ at line " + std::to_string(line) + " column " + std::to_string(column));
                 return false;
             }
 
@@ -312,7 +271,7 @@ bool JsonLexer::processEscapeSequences(std::string &string) const {
 
             if (string[k] == 'u') {
                 if (k + 4 >= string.size()) {
-                    errors.push_back("Incomplete unicode escape at line " + std::to_string(line) + " column " + std::to_string(column));
+                    VELOCITY_JSON_ERROR("Incomplete unicode escape at line " + std::to_string(line) + " column " + std::to_string(column));
                     return false;
                 }
 
@@ -320,7 +279,7 @@ bool JsonLexer::processEscapeSequences(std::string &string) const {
                 std::string UTF8;
                 size_t deleteLength = 6;
 
-                bool success = processUnicode(string, UTF8, deleteLength, k);
+                const bool success = processUnicode(string, UTF8, deleteLength, k);
                 if (!success)
                     return false;
 
@@ -329,7 +288,7 @@ bool JsonLexer::processEscapeSequences(std::string &string) const {
                 break;
             }
 
-            errors.push_back("Invalid escape character at line " + std::to_string(line) + " column " + std::to_string(column));
+            VELOCITY_JSON_ERROR("Invalid escape character at line " + std::to_string(line) + " column " + std::to_string(column));
             return false;
         }
     }
@@ -337,12 +296,12 @@ bool JsonLexer::processEscapeSequences(std::string &string) const {
     for (size_t k = 0; k < string.size(); k++) {
         if (string[k] == '\\') {
             if (k + 1 >= string.size()) {
-                errors.push_back("Attempted to escape nothing at line " + std::to_string(line) + " column " + std::to_string(column));
+                VELOCITY_JSON_ERROR("Attempted to escape nothing at line " + std::to_string(line) + " column " + std::to_string(column));
                 return false;
             }
 
             if (string[k + 1] != '\\') {
-                errors.push_back("Attempted to escape invalid operator at line " + std::to_string(line) + " column " + std::to_string(column));
+                VELOCITY_JSON_ERROR("Attempted to escape invalid operator at line " + std::to_string(line) + " column " + std::to_string(column));
                 return false;
             }
 
@@ -350,11 +309,10 @@ bool JsonLexer::processEscapeSequences(std::string &string) const {
         }
     }
 
-
     return true;
 }
 
-bool JsonLexer::processUnicode(const std::string &string, std::string &UTF8, size_t &deleteLength, size_t currentIndex) const {
+bool JsonLexer::processUnicode(const std::string& string, std::string& UTF8, size_t& deleteLength, size_t currentIndex) const {
     const uint16_t first = unicodeToHex(string, currentIndex);
     uint32_t codePoint = first;
 
@@ -364,7 +322,7 @@ bool JsonLexer::processUnicode(const std::string &string, std::string &UTF8, siz
     constexpr uint16_t lowSurrogateEnd = 0xDFFF;
 
     if (first >= lowSurrogateStart && first <= lowSurrogateEnd) {
-        errors.push_back("Isolated low surrogate pair at line " + std::to_string(line) + " column " + std::to_string(column + currentIndex));
+        VELOCITY_JSON_ERROR("Isolated low surrogate pair at line " + std::to_string(line) + " column " + std::to_string(column + currentIndex));
         return false;
     }
 
@@ -372,18 +330,18 @@ bool JsonLexer::processUnicode(const std::string &string, std::string &UTF8, siz
 
     if (first >= highSurrogateStart && first <= highSurrogateEnd) {
         if (currentIndex + 5 >= string.size()) {
-            errors.push_back("Isolated high surrogate pair at line " + std::to_string(line) + " column " + std::to_string(column + currentIndex));
+            VELOCITY_JSON_ERROR("Isolated high surrogate pair at line " + std::to_string(line) + " column " + std::to_string(column + currentIndex));
             return false;
         }
 
         if (string[currentIndex] != '\\' || string[++currentIndex] != 'u') {
-            errors.push_back("Expected low surrogate after high surrogate at line " + std::to_string(line) + " column " + std::to_string(column + currentIndex - 1));
+            VELOCITY_JSON_ERROR("Expected low surrogate after high surrogate at line " + std::to_string(line) + " column " + std::to_string(column + currentIndex - 1));
             return false;
         }
 
         const uint16_t second = unicodeToHex(string, ++currentIndex);
         if (second < lowSurrogateStart || second > lowSurrogateEnd) {
-            errors.push_back("Expected low surrogate after high surrogate at line " + std::to_string(line) + " column " + std::to_string(column + currentIndex - 2));
+            VELOCITY_JSON_ERROR("Expected low surrogate after high surrogate at line " + std::to_string(line) + " column " + std::to_string(column + currentIndex - 2));
             return false;
         }
 
@@ -410,7 +368,7 @@ bool JsonLexer::processUnicode(const std::string &string, std::string &UTF8, siz
     return true;
 }
 
-uint16_t JsonLexer::unicodeToHex(const std::string &string, const size_t index) const {
+uint16_t JsonLexer::unicodeToHex(const std::string& string, const size_t index) const {
     uint16_t codePoint = 0;
 
     for (int i = 0; i < 4; i++) {
@@ -425,7 +383,7 @@ uint16_t JsonLexer::unicodeToHex(const std::string &string, const size_t index) 
         } else if (character >= 'a' && character <= 'f') {
             hexDigit = character - 'a' + 10;
         } else {
-            errors.push_back("Invalid hex character at line " + std::to_string(line) + " column " + std::to_string(column + index + i));
+            VELOCITY_JSON_ERROR("Invalid hex character at line " + std::to_string(line) + " column " + std::to_string(column + index + i));
             return codePoint;
         }
 
@@ -434,21 +392,21 @@ uint16_t JsonLexer::unicodeToHex(const std::string &string, const size_t index) 
     return codePoint;
 }
 
-bool JsonLexer::lexNumber(const std::string &number) const {
+bool JsonLexer::lexNumber(const std::string& number) const {
     if (number[0] == '-') {
         if (1 < number.size() && number[1] >= '0' && number[1] <= '9') {
             size_t index = 1;
             size_t count = validateDigit(number, index);
 
             if (number[1] == '0' && count > 1) {
-                errors.push_back("Unexpected digit after leading zero at line " + std::to_string(line) + " column " + std::to_string(column + 2));
+                VELOCITY_JSON_ERROR("Unexpected digit after leading zero at line " + std::to_string(line) + " column " + std::to_string(column + 2));
                 return false;
             }
 
             if (!validateFullNumber(number, index))
                 return false;
         } else {
-            errors.push_back("Expected digit after - at line " + std::to_string(line) + " column " + std::to_string(column));
+            VELOCITY_JSON_ERROR("Expected digit after - at line " + std::to_string(line) + " column " + std::to_string(column));
             return false;
         }
     } else if (number[0] >= '0' && number[0] <= '9') {
@@ -456,21 +414,21 @@ bool JsonLexer::lexNumber(const std::string &number) const {
         size_t count = validateDigit(number, index);
 
         if (number[0] == '0' && count > 1) {
-            errors.push_back("Unexpected digit after leading zero at line " + std::to_string(line) + " column " + std::to_string(column + 1));
+            VELOCITY_JSON_ERROR("Unexpected digit after leading zero at line " + std::to_string(line) + " column " + std::to_string(column + 1));
             return false;
         }
 
         if (!validateFullNumber(number, index))
             return false;
     } else {
-        errors.push_back("Expected digit or - to start number at line " + std::to_string(line) + " column " + std::to_string(column));
+        VELOCITY_JSON_ERROR("Expected digit or - to start number at line " + std::to_string(line) + " column " + std::to_string(column));
         return false;
     }
 
     return true;
 }
 
-size_t JsonLexer::validateDigit(const std::string &number, size_t &index) {
+size_t JsonLexer::validateDigit(const std::string& number, size_t& index) {
     size_t count = 0;
 
     while (index < number.size() && number[index] >= '0' && number[index] <= '9') {
@@ -481,40 +439,40 @@ size_t JsonLexer::validateDigit(const std::string &number, size_t &index) {
     return count;
 }
 
-bool JsonLexer::validateExponent(const std::string &number, size_t &index) const {
+bool JsonLexer::validateExponent(const std::string& number, size_t& index) const {
     index++;
     if (index < number.size() && (number[index] == '+' || number[index] == '-')) {
         index++;
         if (validateDigit(number, index) == 0) {
-            errors.push_back("Expected digit after exponent sign at line " + std::to_string(line) + " column " + std::to_string(column + index - 1));
+            VELOCITY_JSON_ERROR("Expected digit after exponent sign at line " + std::to_string(line) + " column " + std::to_string(column + index - 1));
             return false;
         }
 
         if (index != number.size()) {
-            errors.push_back("Unexpected symbol after exponent at line " + std::to_string(line) + " column " + std::to_string(column + index));
+            VELOCITY_JSON_ERROR("Unexpected symbol after exponent at line " + std::to_string(line) + " column " + std::to_string(column + index));
             return false;
         }
     } else if (index < number.size() && (number[index] >= '0' && number[index] <= '9')) {
         validateDigit(number, index);
 
         if (index != number.size()) {
-            errors.push_back("Unexpected symbol after exponent digit at line " + std::to_string(line) + " column " + std::to_string(column + index));
+            VELOCITY_JSON_ERROR("Unexpected symbol after exponent digit at line " + std::to_string(line) + " column " + std::to_string(column + index));
             return false;
         }
     } else {
-        errors.push_back("Expected digit or exponent sign after declaring exponent at line " + std::to_string(line) + " column " + std::to_string(column + index - 1));
+        VELOCITY_JSON_ERROR("Expected digit or exponent sign after declaring exponent at line " + std::to_string(line) + " column " + std::to_string(column + index - 1));
         return false;
     }
 
     return true;
 }
 
-bool JsonLexer::validateFullNumber(const std::string &number, size_t index) const {
+bool JsonLexer::validateFullNumber(const std::string& number, size_t index) const {
     if (index < number.size() && number[index] == '.') {
         index++;
 
         if (validateDigit(number, index) == 0) {
-            errors.push_back("Expected digit after period at line " + std::to_string(line) + " column " + std::to_string(column + index - 1));
+            VELOCITY_JSON_ERROR("Expected digit after period at line " + std::to_string(line) + " column " + std::to_string(column + index - 1));
             return false;
         }
 
@@ -524,89 +482,87 @@ bool JsonLexer::validateFullNumber(const std::string &number, size_t index) cons
         }
 
         if (index < number.size()) {
-            errors.push_back("Unexpected character at line " + std::to_string(line) + " column " + std::to_string(column + index));
+            VELOCITY_JSON_ERROR("Unexpected character at line " + std::to_string(line) + " column " + std::to_string(column + index));
             return false;
         }
     } else if (index < number.size() && (number[index] == 'e' || number[index] == 'E')) {
         if (!validateExponent(number, index))
             return false;
     } else if (index < number.size()) {
-        errors.push_back("Unexpected character after digit at line " + std::to_string(line) + " column " + std::to_string(column + index));
+        VELOCITY_JSON_ERROR("Unexpected character after digit at line " + std::to_string(line) + " column " + std::to_string(column + index));
         return false;
     }
 
     return true;
 }
 
-JsonValue JsonParser::parse(const std::vector<JsonToken> &tokens, std::vector<std::string> &errors) {
-    if (!errors.empty()) {
-        return JsonValue(std::unordered_map<std::string, JsonValue>{});
-    }
-
+JsonValue JsonParser::parse(const std::vector<JsonToken>& tokens) {
     if (tokens.empty()) {
-        errors.emplace_back("Unexpected empty JSON file");
+        VELOCITY_JSON_ERROR("Unexpected empty JSON file");
         return JsonValue(std::unordered_map<std::string, JsonValue>{});
     }
 
-    ParseResult result = extractValue(tokens.front(), 1, tokens, errors);
+    ParseResult result = extractValue(tokens.front(), 1, tokens);
 
     if (!result.success)
         return result.value;
 
-    if (result.nextIndex != tokens.size())
-        errors.emplace_back("Expected end of file at line " + std::to_string(tokens[result.nextIndex].line) + " column " + std::to_string(tokens[result.nextIndex].column));
+    if (result.nextIndex != tokens.size()) {
+        VELOCITY_JSON_ERROR("Expected end of file at line " + std::to_string(tokens[result.nextIndex].line) + " column " + std::to_string(tokens[result.nextIndex].column));
+        return result.value;
+    }
 
     return result.value;
 }
 
-ParseResult JsonParser::extractValue(const JsonToken &token, const size_t currentIndex, const std::vector<JsonToken> &tokens, std::vector<std::string> &errors) {
+ParseResult JsonParser::extractValue(const JsonToken& token, const size_t currentIndex, const std::vector<JsonToken>& tokens) {
     if (token.type == TokenType::String || token.type == TokenType::Number || token.type == TokenType::True || token.type == TokenType::False || token.type == TokenType::Null) {
         switch (token.type) {
-            case TokenType::String:
-                return {.value = JsonValue(token.value), .nextIndex = currentIndex, .success = true};
-            case TokenType::Number:
-                double numberValue;
-                try {
-                    numberValue = std::stod(token.value);
-                } catch (const std::exception &e) {
-                    errors.push_back("Invalid number at line " + std::to_string(token.line) + " column " + std::to_string(token.column));
-                    numberValue = -1;
-                    return {.value = JsonValue(numberValue), .nextIndex = currentIndex, .success = false};
-                }
-                return {.value = JsonValue(numberValue), .nextIndex = currentIndex, .success = true};
-            case TokenType::True:
-                return {.value = JsonValue(true), .nextIndex = currentIndex, .success = true};
-            case TokenType::False:
-                return {.value = JsonValue(false), .nextIndex = currentIndex, .success = true};
-            case TokenType::Null:
-                return {.value = JsonValue(), .nextIndex = currentIndex, .success = true};
-            default:;
+        case TokenType::String:
+            return {.value = JsonValue(token.value), .nextIndex = currentIndex, .success = true};
+        case TokenType::Number:
+            double numberValue;
+            try {
+                numberValue = std::stod(token.value);
+            } catch (const std::exception& e) {
+                VELOCITY_JSON_ERROR("Invalid number at line " + std::to_string(token.line) + " column " + std::to_string(token.column));
+                numberValue = -1;
+                return {.value = JsonValue(numberValue), .nextIndex = currentIndex, .success = false};
+            }
+            return {.value = JsonValue(numberValue), .nextIndex = currentIndex, .success = true};
+        case TokenType::True:
+            return {.value = JsonValue(true), .nextIndex = currentIndex, .success = true};
+        case TokenType::False:
+            return {.value = JsonValue(false), .nextIndex = currentIndex, .success = true};
+        case TokenType::Null:
+            return {.value = JsonValue(), .nextIndex = currentIndex, .success = true};
+        default:;
         }
     } else if (token.type == TokenType::BraceOpen) {
-        ParseResult result = parseObject(tokens, currentIndex - 1, errors);
+        ParseResult result = parseObject(tokens, currentIndex - 1);
         if (!result.success)
             return {.value = JsonValue(std::unordered_map<std::string, JsonValue>{}), .nextIndex = currentIndex, .success = false};
         return result;
     } else if (token.type == TokenType::BracketOpen) {
-        ParseResult result = parseArray(tokens, currentIndex - 1, errors);
+        ParseResult result = parseArray(tokens, currentIndex - 1);
         if (!result.success)
             return {.value = JsonValue(std::vector<JsonValue>{}), .nextIndex = currentIndex, .success = false};
         return result;
     } else {
-        errors.push_back("Expected JsonValue at line " + std::to_string(token.line) + " column " + std::to_string(token.column) + " got: " + token.value);
+        VELOCITY_JSON_ERROR("Expected JsonValue at line " + std::to_string(token.line) + " column " + std::to_string(token.column) + " got: " + token.value);
         return {.value = JsonValue(std::unordered_map<std::string, JsonValue>{}), .nextIndex = currentIndex, .success = false};
     }
 
     return {.value = JsonValue(std::unordered_map<std::string, JsonValue>{}), .nextIndex = currentIndex, .success = false};
 }
 
-ParseResult JsonParser::parseObject(const std::vector<JsonToken> &tokens, const size_t index, std::vector<std::string> &errors) {
+ParseResult JsonParser::parseObject(const std::vector<JsonToken>& tokens, const size_t index) {
     JsonValue object(std::unordered_map<std::string, JsonValue>{});
 
     size_t currentIndex = index;
     auto consume = [&] {
         if (currentIndex >= tokens.size()) {
-            errors.emplace_back("Unexpected end of file");
+            VELOCITY_JSON_ERROR("Unexpected end of file");
             return tokens.at(0);
         }
 
@@ -614,7 +570,7 @@ ParseResult JsonParser::parseObject(const std::vector<JsonToken> &tokens, const 
     };
 
     if (JsonToken first = consume(); first.type != TokenType::BraceOpen) {
-        errors.push_back("Expected BraceOpen to start object at line " + std::to_string(first.line) + " column " + std::to_string(first.column) + " got: " + first.value);
+        VELOCITY_JSON_ERROR("Expected BraceOpen to start object at line " + std::to_string(first.line) + " column " + std::to_string(first.column) + " got: " + first.value);
         return {.value = object, .nextIndex = currentIndex, .success = false};
     }
 
@@ -626,17 +582,17 @@ ParseResult JsonParser::parseObject(const std::vector<JsonToken> &tokens, const 
         }
 
         if (token.type != TokenType::String) {
-            errors.push_back("Unexpected character after object declaration at line " + std::to_string(token.line) + " column " + std::to_string(token.column) + " expected String got: " + token.value);
+            VELOCITY_JSON_ERROR("Unexpected character after object declaration at line " + std::to_string(token.line) + " column " + std::to_string(token.column) + " expected String got: " + token.value);
             return {.value = object, .nextIndex = currentIndex, .success = false};
         }
 
         if (JsonToken colon = consume(); colon.type != TokenType::Colon) {
-            errors.push_back("Expected colon after key at line " + std::to_string(colon.line) + " column " + std::to_string(colon.column) + " got: " + tokens.at(currentIndex - 1).value);
+            VELOCITY_JSON_ERROR("Expected colon after key at line " + std::to_string(colon.line) + " column " + std::to_string(colon.column) + " got: " + tokens.at(currentIndex - 1).value);
             return {.value = object, .nextIndex = currentIndex, .success = false};
         }
 
         JsonToken value = consume();
-        ParseResult result = extractValue(value, currentIndex, tokens, errors);
+        ParseResult result = extractValue(value, currentIndex, tokens);
         if (!result.success)
             return {.value = JsonValue(), .nextIndex = currentIndex, .success = false};
 
@@ -644,10 +600,10 @@ ParseResult JsonParser::parseObject(const std::vector<JsonToken> &tokens, const 
         currentIndex = result.nextIndex;
 
         JsonToken next = consume();
-        auto &map = std::get<std::unordered_map<std::string, JsonValue>>(object.value);
+        auto& map = std::get<std::unordered_map<std::string, JsonValue>>(object.value);
 
         if (map.contains(token.value)) {
-            errors.push_back("Duplicate key at line " + std::to_string(value.line) + " column " + std::to_string(value.column));
+            VELOCITY_JSON_ERROR("Duplicate key at line " + std::to_string(value.line) + " column " + std::to_string(value.column));
             return {.value = object, .nextIndex = currentIndex, .success = false};
         }
 
@@ -657,34 +613,34 @@ ParseResult JsonParser::parseObject(const std::vector<JsonToken> &tokens, const 
         }
 
         if (next.type != TokenType::Comma) {
-            errors.push_back("Expected Comma or BraceClose after value at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
+            VELOCITY_JSON_ERROR("Expected Comma or BraceClose after value at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
             return {.value = object, .nextIndex = currentIndex, .success = false};
         }
 
         map.emplace(token.value, extractedValue);
 
         if (currentIndex >= tokens.size()) {
-            errors.push_back("Expected value after comma at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
+            VELOCITY_JSON_ERROR("Expected value after comma at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
             return {.value = object, .nextIndex = currentIndex, .success = false};
         }
 
         if (tokens[currentIndex].type == TokenType::BraceClose) {
-            errors.push_back("Trailing comma at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
+            VELOCITY_JSON_ERROR("Trailing comma at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
             return {.value = object, .nextIndex = currentIndex, .success = false};
         }
     }
 
-    errors.push_back("Expected BraceClose after finishing object at line " + std::to_string(tokens[index].line) + " column " + std::to_string(tokens[index].column));
+    VELOCITY_JSON_ERROR("Expected BraceClose after finishing object at line " + std::to_string(tokens[index].line) + " column " + std::to_string(tokens[index].column));
     return {.value = object, .nextIndex = currentIndex, .success = false};
 }
 
-ParseResult JsonParser::parseArray(const std::vector<JsonToken> &tokens, size_t index, std::vector<std::string> &errors) {
+ParseResult JsonParser::parseArray(const std::vector<JsonToken>& tokens, size_t index) {
     JsonValue array(std::vector<JsonValue>{});
 
     size_t currentIndex = index;
     auto consume = [&] {
         if (currentIndex >= tokens.size()) {
-            errors.emplace_back("Unexpected end of file");
+            VELOCITY_JSON_ERROR("Unexpected end of file");
             return tokens.at(0);
         }
 
@@ -692,7 +648,7 @@ ParseResult JsonParser::parseArray(const std::vector<JsonToken> &tokens, size_t 
     };
 
     if (JsonToken first = consume(); first.type != TokenType::BracketOpen) {
-        errors.push_back("Expected BracketOpen at line " + std::to_string(first.line) + " column " + std::to_string(first.column) + " got: " + first.value);
+        VELOCITY_JSON_ERROR("Expected BracketOpen at line " + std::to_string(first.line) + " column " + std::to_string(first.column) + " got: " + first.value);
         return {.value = array, .nextIndex = currentIndex, .success = false};
     }
 
@@ -703,7 +659,7 @@ ParseResult JsonParser::parseArray(const std::vector<JsonToken> &tokens, size_t 
             return {.value = array, .nextIndex = currentIndex, .success = true};
         }
 
-        ParseResult result = extractValue(token, currentIndex, tokens, errors);
+        ParseResult result = extractValue(token, currentIndex, tokens);
         if (!result.success)
             return {.value = array, .nextIndex = currentIndex, .success = false};
 
@@ -711,7 +667,7 @@ ParseResult JsonParser::parseArray(const std::vector<JsonToken> &tokens, size_t 
         currentIndex = result.nextIndex;
 
         JsonToken next = consume();
-        auto &vector = std::get<std::vector<JsonValue>>(array.value);
+        auto& vector = std::get<std::vector<JsonValue>>(array.value);
 
         if (next.type == TokenType::BracketClose) {
             vector.push_back(extractedValue);
@@ -719,23 +675,23 @@ ParseResult JsonParser::parseArray(const std::vector<JsonToken> &tokens, size_t 
         }
 
         if (next.type != TokenType::Comma) {
-            errors.push_back("Expected Comma or BracketClose after value at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
+            VELOCITY_JSON_ERROR("Expected Comma or BracketClose after value at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
             return {.value = array, .nextIndex = currentIndex, .success = false};
         }
 
         vector.push_back(extractedValue);
 
         if (currentIndex >= tokens.size()) {
-            errors.push_back("Expected value after comma at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
+            VELOCITY_JSON_ERROR("Expected value after comma at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
             return {.value = array, .nextIndex = currentIndex, .success = false};
         }
 
         if (tokens[currentIndex].type == TokenType::BracketClose) {
-            errors.push_back("Trailing comma at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
+            VELOCITY_JSON_ERROR("Trailing comma at line " + std::to_string(next.line) + " column " + std::to_string(next.column));
             return {.value = array, .nextIndex = currentIndex, .success = false};
         }
     }
 
-    errors.push_back("Expected BracketClose after finishing object at line " + std::to_string(tokens[index].line) + " column " + std::to_string(tokens[index].column));
+    VELOCITY_JSON_ERROR("Expected BracketClose after finishing object at line " + std::to_string(tokens[index].line) + " column " + std::to_string(tokens[index].column));
     return {.value = array, .nextIndex = currentIndex, .success = false};
 }

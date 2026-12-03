@@ -1,20 +1,21 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 4.5.1)
 
 project(
-		JSONParser
+		VelocityJson
 		VERSION 0.1
 		LANGUAGES CXX
 )
+
 
 # ----------------------------
 # C++ configuration
 # ----------------------------
 
-set(CMAKE_CXX_STANDARD 23)
+
+set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-
 
 # MSVC runtime
 if(MSVC)
@@ -28,6 +29,7 @@ endif()
 # Build options
 # ----------------------------
 
+
 option(
 		PRODUCTION_BUILD
 		"Build production version"
@@ -35,20 +37,22 @@ option(
 )
 
 option(
-		JSONPARSER_BUILD_TESTS
-		"Build JSONParserTests"
+		VELOCITY_JSON_BUILD_TESTS
+		"Build VelocityJsonTests"
 		OFF
 )
 
 option(
-		JSONPARSER_BUILD_BENCHMARKS
-		"Build JSONParserBenchmarks"
-		OFF
+		VELOCITY_JSON_BUILD_BENCHMARKS
+		"Build VelocityJsonBenchmarks"
+		ON
 )
+
 
 # ----------------------------
 # Sources
 # ----------------------------
+
 
 file(GLOB_RECURSE PROJECT_SOURCES
 		CONFIGURE_DEPENDS
@@ -56,35 +60,38 @@ file(GLOB_RECURSE PROJECT_SOURCES
 )
 
 add_library(
-		JSONParserLib
+		VelocityJson
+		STATIC
 		${PROJECT_SOURCES}
 )
 
 add_library(
-		json ALIAS JSONParserLib
+		json ALIAS VelocityJson
 )
 
 target_include_directories(
-		JSONParserLib
+		VelocityJson
 		PUBLIC
 		"${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
+
 
 # ----------------------------
 # Tests
 # ----------------------------
 
-if(JSONPARSER_BUILD_TESTS)
+
+if(VELOCITY_JSON_BUILD_TESTS)
 
 	add_executable(
-			JSONParserManualTests
+			VelocityJsonManualTests
 			tests/main/main.cpp
 	)
 
 	target_link_libraries(
-			JSONParserManualTests
+			VelocityJsonManualTests
 			PRIVATE
-			JSONParserLib
+			VelocityJson
 	)
 
 	include(FetchContent)
@@ -96,14 +103,14 @@ if(JSONPARSER_BUILD_TESTS)
 	FetchContent_MakeAvailable(googletest)
 
 	add_executable(
-			JSONParserTests
+			VelocityJsonTests
 			tests/unit/mainTests.cpp
 	)
 
 	target_link_libraries(
-			JSONParserTests
+			VelocityJsonTests
 			PRIVATE
-			JSONParserLib
+			VelocityJson
 			GTest::gtest_main
 	)
 
@@ -111,50 +118,59 @@ if(JSONPARSER_BUILD_TESTS)
 	enable_testing()
 
 	include(GoogleTest)
-	gtest_discover_tests(JSONParserTests)
+	gtest_discover_tests(VelocityJsonTests)
+
 endif()
+
 
 # ----------------------------
 # Benchmarks
 # ----------------------------
 
-if(JSONPARSER_BUILD_BENCHMARKS)
+
+if(VELOCITY_JSON_BUILD_BENCHMARKS)
 	include(FetchContent)
 	FetchContent_Declare(
 			googlebenchmark
 			URL https://github.com/google/benchmark/archive/refs/tags/v1.9.5.zip
 	)
 
+	set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+	set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE BOOL "" FORCE)
+	set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+
 	FetchContent_MakeAvailable(googlebenchmark)
 
 	add_executable(
-			JSONParserBenchmarks
+			VelocityJsonBenchmarks
 			tests/benchmarks/mainBenchmarks.cpp
 	)
 
 	target_link_libraries(
-			JSONParserBenchmarks
+			VelocityJsonBenchmarks
 			PRIVATE
-			JSONParserLib
-			benchmark::benchmark
+			VelocityJson
+			benchmark::benchmark_main
 	)
+
 endif()
+
 
 # ----------------------------
 # Defines
 # ----------------------------
 
+
 target_compile_definitions(
-		JSONParserLib
+		VelocityJson
 		PRIVATE
 		_CRT_SECURE_NO_WARNINGS
 )
 
-
 if(PRODUCTION_BUILD)
 
 	target_compile_definitions(
-			JSONParserLib
+			VelocityJson
 			PRIVATE
 			PRODUCTION_BUILD=1
 			DEVELOPMENT_BUILD=0
@@ -163,7 +179,7 @@ if(PRODUCTION_BUILD)
 else()
 
 	target_compile_definitions(
-			JSONParserLib
+			VelocityJson
 			PRIVATE
 			PRODUCTION_BUILD=0
 			DEVELOPMENT_BUILD=1
@@ -172,15 +188,15 @@ else()
 endif()
 
 
-
 # ----------------------------
 # Compiler warnings
 # ----------------------------
 
+
 if(MSVC)
 
 	target_compile_options(
-			JSONParserLib
+			VelocityJson
 			PRIVATE
 			/W4
 	)
@@ -188,7 +204,7 @@ if(MSVC)
 else()
 
 	target_compile_options(
-			JSONParserLib
+			VelocityJson
 			PRIVATE
 			-Wall
 			-Wextra
@@ -198,10 +214,10 @@ else()
 endif()
 
 
-
 # ----------------------------
 # Optimizations
 # ----------------------------
+
 
 if(PRODUCTION_BUILD)
 
@@ -209,11 +225,12 @@ if(PRODUCTION_BUILD)
 
 	check_ipo_supported(
 			RESULT ipo_supported
+			LANGUAGES CXX
 	)
 
 	if(ipo_supported)
 		set_target_properties(
-				JSONParserLib
+				VelocityJson
 				PROPERTIES
 				INTERPROCEDURAL_OPTIMIZATION TRUE
 		)

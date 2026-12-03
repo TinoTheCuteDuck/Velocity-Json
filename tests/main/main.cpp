@@ -1,15 +1,13 @@
-#include "../../src/json/jsonParser.hpp"
+#include "json/jsonParser.hpp"
 
 #include <iostream>
+
+using namespace Velocity::Json;
 
 int main() {
     JsonValue json = JsonParser::load(std::string("Hello World"));
 
-    if (json.type == JsonValue::JsonType::Error) {
-        std::cerr << json.get<JsonError>().error << std::endl;
-    } else {
-        std::cout << json[0].get<std::string>() << std::endl;
-    }
+    std::cout << json[0].get<std::string>() << std::endl;
 
     return 0;
 }

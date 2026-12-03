@@ -1,7 +1,9 @@
-#include "../../src/json/JsonParser.hpp"
+#include "json/jsonParser.hpp"
 #include <iostream>
 
 #include <gtest/gtest.h>
+
+using namespace Velocity::Json;
 
 class NumberTest : public ::testing::TestWithParam<std::pair<std::string, double>> {};
 
@@ -47,9 +49,7 @@ class InvalidNumberTest : public ::testing::TestWithParam<std::string> {};
 TEST_P(InvalidNumberTest, ParsesCorrectly) {
     const auto &input = GetParam();
 
-    auto result = JsonParser::load(input);
-    bool expected = result.type == JsonValue::JsonType::Error && !result.get<JsonError>().error.empty();
-    EXPECT_EQ(expected, true);
+    EXPECT_THROW(JsonValue result = JsonParser::load(input), std::runtime_error);
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -357,9 +357,8 @@ class InvalidStringTest : public ::testing::TestWithParam<std::string> {};
 TEST_P(InvalidStringTest, ParsesCorrectly) {
     const auto& input = GetParam();
 
-    JsonValue result = JsonParser::load(input);
-    bool expected = result.type == JsonValue::JsonType::Error && !result.get<JsonError>().error.empty();
-    EXPECT_EQ(expected, true);
+
+    EXPECT_THROW(JsonValue result = JsonParser::load(input), std::runtime_error);
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -620,9 +619,7 @@ class InvalidBoolTest : public ::testing::TestWithParam<std::string> {};
 TEST_P(InvalidBoolTest, ParsesCorrectly) {
     const auto& input = GetParam();
 
-    JsonValue result = JsonParser::load(input);
-    bool expected = result.type == JsonValue::JsonType::Error && !result.get<JsonError>().error.empty();
-    EXPECT_EQ(expected, true);
+    EXPECT_THROW(JsonValue result = JsonParser::load(input), std::runtime_error);
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -770,9 +767,7 @@ class InvalidArrayTest : public ::testing::TestWithParam<std::string> {};
 TEST_P(InvalidArrayTest, ParsesCorrectly) {
     const auto& input = GetParam();
 
-    JsonValue result = JsonParser::load(input);
-    bool expected = result.type == JsonValue::JsonType::Error && !result.get<JsonError>().error.empty();
-    EXPECT_EQ(expected, true);
+    EXPECT_THROW(JsonValue result = JsonParser::load(input), std::runtime_error);
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -1286,9 +1281,7 @@ class InvalidObjectTest : public ::testing::TestWithParam<std::string> {};
 TEST_P(InvalidObjectTest, ParsesCorrectly) {
     const auto& input = GetParam();
 
-    JsonValue result = JsonParser::load(input);
-    bool expected = result.type == JsonValue::JsonType::Error && !result.get<JsonError>().error.empty();
-    EXPECT_EQ(expected, true);
+    EXPECT_THROW(JsonValue result = JsonParser::load(input), std::runtime_error);
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -1578,9 +1571,7 @@ class InvalidNullTest : public ::testing::TestWithParam<std::string> {};
 TEST_P(InvalidNullTest, ParsesCorrectly) {
     const auto& input = GetParam();
 
-    JsonValue result = JsonParser::load(input);
-    bool expected = result.type == JsonValue::JsonType::Error && !result.get<JsonError>().error.empty();
-    EXPECT_EQ(expected, true);
+    EXPECT_THROW(JsonValue result = JsonParser::load(input), std::runtime_error);
 }
 
 INSTANTIATE_TEST_SUITE_P(

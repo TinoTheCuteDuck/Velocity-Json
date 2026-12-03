@@ -16,29 +16,8 @@
 // The JSON parser used for Velocity Engine
 // ================================================================
 
-/*
-    MIT License
-
-    Copyright (c) 2026 TinoTheCuteDuck
-
-    Permission is hereby granted, free of charge, to any person obtaining a copy
-    of this software and associated documentation files (the "Software"), to deal
-    in the Software without restriction, including without limitation the rights
-    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-    copies of the Software, and to permit persons to whom the Software is
-    furnished to do so, subject to the following conditions:
-
-    The above copyright notice and this permission notice shall be included in all
-    copies or substantial portions of the Software.
-
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-    SOFTWARE.
-*/
+// Copyright (c) 2026 TinoTheCuteDuck
+// SPDX-License-Identifier: MIT
 
 #pragma once
 
@@ -48,6 +27,11 @@
 #include <variant>
 #include <vector>
 
+#ifndef VELOCITY_JSON_ERROR
+#define VELOCITY_JSON_ERROR(msg) throw std::runtime_error(msg);
+#endif
+
+namespace Velocity::Json {
 enum class TokenType {
     BraceOpen,
     BraceClose,
@@ -62,10 +46,6 @@ enum class TokenType {
     Null
 };
 
-struct JsonError {
-    std::string error;
-};
-
 class JsonValue {
   public:
     enum class JsonType {
@@ -74,46 +54,34 @@ class JsonValue {
         Number,
         String,
         Array,
-        Object,
-        Error
+        Object
     };
 
     explicit JsonValue() {
         type = JsonType::Null;
         value = nullptr;
     }
-
-    explicit JsonValue(const JsonError &error) {
-        type = JsonType::Error;
-        value = error;
-    }
-
     explicit JsonValue(const bool boolValue) {
         type = JsonType::Boolean;
         value = boolValue;
     }
-
     explicit JsonValue(const double numberValue) {
         type = JsonType::Number;
         value = numberValue;
     }
-
-    explicit JsonValue(const std::string &stringValue) {
+    explicit JsonValue(const std::string& stringValue) {
         type = JsonType::String;
         value = stringValue;
     }
-
-    explicit JsonValue(const char *stringValue) {
+    explicit JsonValue(const char* stringValue) {
         type = JsonType::String;
         value = std::string(stringValue);
     }
-
-    explicit JsonValue(const std::vector<JsonValue> &vectorValue) {
+    explicit JsonValue(const std::vector<JsonValue>& vectorValue) {
         type = JsonType::Array;
         value = vectorValue;
     }
-
-    explicit JsonValue(const std::unordered_map<std::string, JsonValue> &objectValue) {
+    explicit JsonValue(const std::unordered_map<std::string, JsonValue>& objectValue) {
         type = JsonType::Object;
         value = objectValue;
     }
@@ -127,54 +95,23 @@ class JsonValue {
         } else {
             return std::get<T>(value);
         }
-        
+
         return std::get<T>(value);
-    }
-
-    template <typename T>
-    T get(std::vector<std::string> errors) const {
-        if constexpr (std::is_arithmetic_v<T>) {
-            if (type == JsonType::Number) {
-                return static_cast<T>(std::get<double>(value));
-            }
-        }
-
-        try {
-            return std::get<T>(value);
-        } catch (std::exception &e) {
-            errors.emplace_back("Invalid type to access JsonValue");
-            return T{};
-        }
     }
 
     template <typename T>
     std::vector<T> getVector() const {
         if (type != JsonType::Array) {
-            throw std::runtime_error("Attempted to access array but value was not an array");
+            VELOCITY_JSON_ERROR("Attempted to access array but value was not an array");
+            return JsonValue();
         }
+
         std::vector<T> vector;
-        const auto &array = std::get<std::vector<JsonValue>>(value);
+        const auto& array = std::get<std::vector<JsonValue>>(value);
 
         vector.reserve(array.size());
 
-        for (const auto &item : array) {
-            vector.push_back(item.get<T>());
-        }
-        return vector;
-    }
-
-    template <typename T>
-    std::vector<T> getVector(std::vector<std::string> &errors) const {
-        if (type != JsonType::Array) {
-            errors.emplace_back("Attempted to access array but value was not an array");
-            return std::vector<T>();
-        }
-        std::vector<T> vector;
-        const auto &array = std::get<std::vector<JsonValue>>(value);
-
-        vector.reserve(array.size());
-
-        for (const auto &item : array) {
+        for (const auto& item : array) {
             vector.push_back(item.get<T>());
         }
         return vector;
@@ -183,89 +120,46 @@ class JsonValue {
     template <typename T>
     std::unordered_map<std::string, T> getMap() const {
         if (type != JsonType::Object) {
-            throw std::runtime_error("Attempted to access object but value was not an object");
+            VELOCITY_JSON_ERROR("Attempted to access object but value was not an object");
+            return JsonValue();
         }
+
         std::unordered_map<std::string, T> map;
-        const auto &object = std::get<std::unordered_map<std::string, JsonValue>>(value);
+        const auto& object = std::get<std::unordered_map<std::string, JsonValue>>(value);
 
         map.reserve(object.size());
 
-        for (const auto &[key, itemValue] : std::get<std::unordered_map<std::string, JsonValue>>(value)) {
+        for (const auto& [key, itemValue] : std::get<std::unordered_map<std::string, JsonValue>>(value)) {
             map.emplace(key, itemValue.get<T>());
         }
+
         return map;
     }
 
-    template <typename T>
-    std::unordered_map<std::string, T> getMap(std::vector<std::string> &errors) const {
+    JsonValue operator[](const std::string& key) const {
         if (type != JsonType::Object) {
-            errors.emplace_back("Attempted to access object but value was not an object");
-            return std::unordered_map<std::string, T>();
-        }
-        std::unordered_map<std::string, T> map;
-        const auto &object = std::get<std::unordered_map<std::string, JsonValue>>(value);
-
-        map.reserve(object.size());
-
-        for (const auto &[key, itemValue] : std::get<std::unordered_map<std::string, JsonValue>>(value)) {
-            map.emplace(key, itemValue.get<T>());
-        }
-        return map;
-    }
-
-    JsonValue operator[](const std::string &key) const {
-        if (type != JsonType::Object) {
-            throw std::runtime_error("Attempted object access with key '" + key + " but value is not an object");
+            VELOCITY_JSON_ERROR("Attempted object access with key '" + key + " but value is not an object");
+            return JsonValue();
         }
 
-        auto &map = std::get<std::unordered_map<std::string, JsonValue>>(value);
+        auto& map = std::get<std::unordered_map<std::string, JsonValue>>(value);
 
         const auto it = map.find(key);
         if (it == map.end()) {
-            throw std::runtime_error("JSON key not found: " + key);
+            VELOCITY_JSON_ERROR("JSON key not found: " + key);
+            return JsonValue();
         }
 
         return it->second;
     }
 
-    JsonValue operator[](const std::string &key, std::vector<std::string> &errors) const {
+    JsonValue operator[](const std::string& key, const JsonValue& defaultValue) const {
         if (type != JsonType::Object) {
-            errors.push_back("Attempted to access object with key '" + key + " but value is not an object");
-            return JsonValue(std::unordered_map<std::string, JsonValue>());
-        }
-        auto &map = std::get<std::unordered_map<std::string, JsonValue>>(value);
-
-        const auto it = map.find(key);
-        if (it == map.end()) {
-            errors.push_back("JSON key not found: " + key);
-            return JsonValue(std::unordered_map<std::string, JsonValue>());
+            VELOCITY_JSON_ERROR("Attempted object access with key '" + key + " but value is not an object");
+            return JsonValue();
         }
 
-        return it->second;
-    }
-
-    JsonValue operator[](const std::string &key, const JsonValue &defaultValue) const {
-        if (type != JsonType::Object) {
-            throw std::runtime_error("Attempted object access with key '" + key + " but value is not an object");
-        }
-
-        auto &map = std::get<std::unordered_map<std::string, JsonValue>>(value);
-
-        const auto it = map.find(key);
-        if (it == map.end()) {
-            return defaultValue;
-        }
-
-        return it->second;
-    }
-
-    JsonValue operator[](const std::string &key, const JsonValue &defaultValue, std::vector<std::string> &errors) const {
-        if (type != JsonType::Object) {
-            errors.push_back("Attempted object access with key '" + key + " but value is not an object");
-            return JsonValue(std::unordered_map<std::string, JsonValue>());
-        }
-
-        auto &map = std::get<std::unordered_map<std::string, JsonValue>>(value);
+        auto& map = std::get<std::unordered_map<std::string, JsonValue>>(value);
 
         const auto it = map.find(key);
         if (it == map.end()) {
@@ -277,44 +171,22 @@ class JsonValue {
 
     JsonValue operator[](const size_t index) const {
         if (type != JsonType::Array) {
-            throw std::runtime_error("Attempted array access with index: " + std::to_string(index) + " but value is not an array");
+            VELOCITY_JSON_ERROR("Attempted array access with index: " + std::to_string(index) + " but value is not an array");
+            return JsonValue();
         }
 
-        auto &vector = std::get<std::vector<JsonValue>>(value);
+        auto& vector = std::get<std::vector<JsonValue>>(value);
 
         try {
             return vector.at(index);
-        } catch (const std::out_of_range &) {
-            throw std::runtime_error("Array index out of bounds: " + std::to_string(index));
-        }
-    }
-
-    JsonValue operator[](const size_t index, std::vector<std::string> &errors) const {
-        if (type != JsonType::Array) {
-            errors.push_back("Attempted array access with index: " + std::to_string(index) + " but value is not an array");
-            return JsonValue(std::vector<JsonValue>());
-        }
-
-        auto &vector = std::get<std::vector<JsonValue>>(value);
-
-        try {
-            return vector.at(index);
-        } catch (const std::out_of_range &) {
-            errors.push_back("Array index out of bounds: " + std::to_string(index));
-            return JsonValue(std::vector<JsonValue>());
+        } catch (const std::out_of_range&) {
+            VELOCITY_JSON_ERROR("Array index out of bounds: " + std::to_string(index));
+            return JsonValue();
         }
     }
 
     JsonType type;
-    std::variant<
-        std::nullptr_t,
-        bool,
-        double,
-        std::string,
-        std::vector<JsonValue>,
-        std::unordered_map<std::string, JsonValue>,
-        JsonError>
-        value;
+    std::variant<std::nullptr_t, bool, double, std::string, std::vector<JsonValue>, std::unordered_map<std::string, JsonValue>> value;
 };
 
 struct JsonToken {
@@ -329,3 +201,4 @@ struct ParseResult {
     size_t nextIndex{};
     bool success{};
 };
+}
