@@ -33,7 +33,7 @@ endif()
 option(
 		PRODUCTION_BUILD
 		"Build production version"
-		OFF
+		ON
 )
 
 option(
@@ -45,7 +45,7 @@ option(
 option(
 		VELOCITY_JSON_BUILD_BENCHMARKS
 		"Build VelocityJsonBenchmarks"
-		ON
+		OFF
 )
 
 
