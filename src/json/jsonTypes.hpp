@@ -105,7 +105,7 @@ class JsonValue {
     std::vector<T> getVector() const {
         if (type != JsonType::Array) {
             VELOCITY_JSON_ERROR("Attempted to access array but value was not an array");
-            return JsonValue();
+            return std::vector<T>{};
         }
 
         std::vector<T> vector;
@@ -115,7 +115,7 @@ class JsonValue {
 
         for (const auto& item : array) {
             if constexpr (std::is_arithmetic_v<T>) {
-                if (type == JsonType::Number) {
+                if (item.type == JsonType::Number) {
                     vector.push_back(static_cast<T>(item.get<double>()));
                 }
             } else {
@@ -130,7 +130,7 @@ class JsonValue {
     std::unordered_map<std::string, T> getMap() const {
         if (type != JsonType::Object) {
             VELOCITY_JSON_ERROR("Attempted to access object but value was not an object");
-            return JsonValue();
+            return std::unordered_map<std::string, T>{};
         }
 
         std::unordered_map<std::string, T> map;
@@ -140,7 +140,7 @@ class JsonValue {
 
         for (const auto& [key, itemValue] : std::get<std::unordered_map<std::string, JsonValue>>(value)) {
             if constexpr (std::is_arithmetic_v<T>) {
-                if (type == JsonType::Number) {
+                if (itemValue.type == JsonType::Number) {
                     map.emplace(key, static_cast<T>(itemValue.get<double>()));
                 }
             } else {
