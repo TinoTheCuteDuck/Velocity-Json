@@ -114,8 +114,15 @@ class JsonValue {
         vector.reserve(array.size());
 
         for (const auto& item : array) {
-            vector.push_back(item.get<T>());
+            if constexpr (std::is_arithmetic_v<T>) {
+                if (type == JsonType::Number) {
+                    vector.push_back(static_cast<T>(item.get<double>()));
+                }
+            } else {
+                vector.push_back(item.get<T>());
+            }
         }
+
         return vector;
     }
 
@@ -132,7 +139,13 @@ class JsonValue {
         map.reserve(object.size());
 
         for (const auto& [key, itemValue] : std::get<std::unordered_map<std::string, JsonValue>>(value)) {
-            map.emplace(key, itemValue.get<T>());
+            if constexpr (std::is_arithmetic_v<T>) {
+                if (type == JsonType::Number) {
+                    map.emplace(key, static_cast<T>(itemValue.get<double>()));
+                }
+            } else {
+                map.emplace(key, itemValue.get<T>());
+            }
         }
 
         return map;
