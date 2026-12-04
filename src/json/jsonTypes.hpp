@@ -96,7 +96,9 @@ class JsonValue {
             return std::get<T>(value);
         }
 
-        return std::get<T>(value);
+        VELOCITY_JSON_ERROR("Incompatible Json type");
+
+        return T{};
     }
 
     template <typename T>
