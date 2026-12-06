@@ -88,18 +88,15 @@ class JsonValue {
 
     template <typename T>
     T get() const {
-        if constexpr (std::is_arithmetic_v<T>) {
+        if constexpr (std::is_arithmetic_v<T> && !std::is_same_v<T, bool>) {
             if (type == JsonType::Number) {
                 return static_cast<T>(std::get<double>(value));
             }
-        } else {
-            if (std::holds_alternative<T>(value)) {
-                return std::get<T>(value);
-            }
+        } else if (std::holds_alternative<T>(value)) {
+            return std::get<T>(value);
         }
 
         VELOCITY_JSON_ERROR("Incompatible Json type");
-
         return T{};
     }
 
