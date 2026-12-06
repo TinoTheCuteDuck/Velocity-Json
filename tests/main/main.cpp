@@ -5,9 +5,9 @@
 using namespace Velocity::Json;
 
 int main() {
-    JsonValue json = JsonParser::load(std::string("Hello World"));
+    JsonValue json = JsonParser::load(std::string("{\"Duck\": 2}"));
 
-    std::cout << json[0].get<std::string>() << std::endl;
+    std::cout << json["Duck"].get<int>() << std::endl;
 
     return 0;
 }

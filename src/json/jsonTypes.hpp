@@ -96,6 +96,10 @@ class JsonValue {
             return std::get<T>(value);
         }
 
+        if (std::holds_alternative<T>(value)) {
+            return std::get<T>(value);
+        }
+
         VELOCITY_JSON_ERROR("Incompatible Json type");
 
         return T{};
